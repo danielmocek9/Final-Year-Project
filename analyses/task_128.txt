@@ -1,0 +1,32 @@
+This report describes the analysis of a malicious file named **Trojan.exe.bin**. Below is a plain-English summary of the findings.
+
+### **What the malware does**
+This file is a malicious program (a Trojan) designed to compromise your system. Once it runs, it attempts to hide its presence and secure its position on your computer so that it can run every time you log in or start your PC. It also performs "system discovery," which means it probes your computer to see what kind of environment it is in, likely to check if it is being analyzed by security software or a sandbox environment.
+
+### **How dangerous is it?**
+**Score: 7.0/10**
+This is a high-risk file. Its behavior—specifically the attempt to gain persistence (automatically running at startup) and its use of advanced techniques to hide from security tools—indicates it is designed to maintain control of an infected system.
+
+### **Persistence mechanisms**
+The malware ensures it survives a reboot by adding itself to the Windows "Run" and "RunOnce" registry keys. These are common locations where Windows automatically launches programs during startup. By placing itself here, the malware ensures it starts every time you turn on your computer without needing you to click on it again.
+
+### **Evasion techniques**
+The malware includes several "anti-analysis" features designed to stop security researchers from understanding how it works:
+*   **Anti-Sandbox checks:** It monitors for mouse movement to determine if it is being analyzed in a virtual environment (a common way to trick malware into "waking up").
+*   **EDR Unhooking:** It uses a sophisticated technique to "unhook" system components (specifically `ntdll.dll`). This is an attempt to bypass security software (like antivirus or EDR systems) that tries to monitor the malware’s activities.
+*   **Packing:** The file is "packed" (or compressed/obfuscated), which is a common way to hide the true code of the malware from basic scanners.
+
+### **Network activity**
+The sandbox report shows that the malware repeatedly made DNS queries (asking for the location of certain internet addresses). However, the report indicates the host `192.168.122.1` was a "dead host," meaning the sandbox blocked or didn't allow these connections to reach the open internet. This suggests the malware was attempting to "phone home" to a Command & Control (C2) server to receive instructions or download additional malicious components.
+
+### **Key registry changes**
+The malware modified several registry keys to maintain persistence:
+*   It targeted `RunOnce\userini`, which is a specific startup path designed to execute a program once and then remove itself.
+*   It also modified `Winlogon\Shell` and `SafeBoot\AlternateShell`, which are very aggressive ways to ensure a program runs, sometimes even in Windows "Safe Mode."
+
+### **Did it evade the sandbox?**
+**No.** While the malware attempted to detect if it was being analyzed, the sandbox (CAPE) was able to successfully capture and log its malicious behavior. The report correctly identified the malware's intent, its persistence methods, and its evasion tactics.
+
+***
+
+**Recommendation:** Do not run this file. If this file is currently on your system, it should be deleted immediately using reputable, up-to-date antivirus software. If you have already executed this file, you should consider the system compromised, perform a full malware scan, and potentially reset or reimage the machine.

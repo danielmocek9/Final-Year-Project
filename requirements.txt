@@ -1,0 +1,5 @@
+Flask==2.3.3
+requests==2.31.0
+websockify==0.11.0
+playwright==1.40.0
+google-genai>=1.0.0

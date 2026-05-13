@@ -1,0 +1,40 @@
+This report details a piece of malicious software (malware) analyzed in a controlled environment. Here is a breakdown of what the file does in plain English.
+
+### **Executive Summary**
+The file `Trojan.exe.bin` is a **malicious program** designed to hide its activity, establish a permanent foothold on your computer, and communicate with external servers. It is highly evasive and specifically built to detect if it is being studied by security researchers.
+
+### **What the malware does**
+Once executed, the malware attempts to "unpack" itself in your computer's memory. It gathers information about your system (such as your computer name, keyboard layout, and language settings). The primary concern is that it establishes an unauthorized connection to external servers, which is a common indicator that it is either receiving commands from a hacker or sending stolen data back to them.
+
+### **How dangerous is it?**
+**Rating: 7/10**
+This is a high-risk file. It contains advanced features typically found in spyware or backdoors. While it is not a "worm" that spreads automatically, it is designed to bypass security protections (EDR/Antivirus) and maintain a permanent presence on your system.
+
+### **Persistence Mechanisms**
+The malware ensures it runs every time you log in. It does this by modifying the **Windows Registry** (a central database for Windows settings). Specifically, it adds an entry to the `RunOnce` key (a folder that tells Windows to launch specific programs at startup). This ensures that even if you close the program, it will restart automatically the next time you use your PC.
+
+### **Evasion Techniques**
+This malware is "paranoid" and tries hard to hide:
+*   **Anti-Analysis:** It checks for mouse movement to see if a real person is using the computer; if it suspects it is in a virtual lab (sandbox), it may change its behavior to appear harmless.
+*   **EDR Unhooking:** It attempts to disable or "blind" security monitoring tools by manipulating how they watch the computer’s memory.
+*   **Packing:** The code is "packed" (scrambled/compressed), which is a classic trick to hide its true intent from antivirus software.
+
+### **Network Activity**
+The malware successfully connected to several external IP addresses (e.g., `4.207.247.137`, `150.171.28.10`) over HTTPS (port 443). This is concerning because it suggests the malware is trying to blend in with normal encrypted web traffic to avoid detection while "phoning home."
+
+### **Key Registry Changes**
+The malware performed several suspicious writes to the Windows Registry, most notably:
+*   `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce\userini`: This is the primary mechanism it uses to survive a reboot.
+*   It also tampered with settings related to `SafeBoot`, which is a common tactic to prevent security software from functioning correctly even if you start your computer in "Safe Mode."
+
+### **Did it evade the sandbox?**
+**No, but it tried.**
+The sandbox successfully caught the malware and identified its malicious intent. However, the report shows the malware spent a large amount of time (thousands of events) searching for windows and processes—likely looking for signs of a virtual environment or security software. While it failed to trick the security system in this case, its behavior suggests it is programmed to be highly resistant to basic automated analysis.
+
+***
+
+### **Recommendation**
+**Do not execute this file.** If this file is on your computer:
+1.  Disconnect from the internet immediately to prevent data exfiltration.
+2.  Run a full scan with a reputable, updated antivirus program.
+3.  If you suspect your credentials (passwords) might have been entered while this file was present, change them from a different, clean device.

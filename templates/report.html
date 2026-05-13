@@ -1,0 +1,646 @@
+{% extends "base.html" %}
+{% block title %}Report #{{ task_id }} — CAPE Sandbox{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Report <span class="mono">#{{ task_id }}</span></h1>
+  <div class="report-actions">
+    <button class="btn btn-secondary" id="download-btn" onclick="downloadJson()" disabled>Download JSON</button>
+    <a href="/task/{{ task_id }}" class="btn btn-secondary">← Back to Task</a>
+  </div>
+</div>
+
+<div id="loading-card" class="card center-content">
+  <div class="spinner"></div>
+  <p id="loading-msg" class="muted" style="margin-top:1rem;">Fetching report from CAPE…</p>
+</div>
+
+<div id="error-card" class="card alert-error hidden">
+  <strong>Failed to load report</strong>
+  <p id="error-msg" class="muted small"></p>
+</div>
+
+<div id="report-content" class="hidden">
+
+  <div class="report-layout">
+    <div class="report-left">
+      <div id="screenshots-card" class="card hidden">
+        <h2>Process Execution Snapshots</h2>
+        <div id="screenshots-container" class="screenshots-strip"></div>
+      </div>
+
+      <div id="summary-card" class="card">
+        <h2>Analysis Summary</h2>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <p class="label">Malware Name</p>
+            <p id="summary-malware" class="mono">—</p>
+          </div>
+          <div class="summary-item">
+            <p class="label">File</p>
+            <p id="summary-filename" class="mono small">—</p>
+          </div>
+          <div class="summary-item">
+            <p class="label">Size</p>
+            <p id="summary-filesize" class="mono">—</p>
+          </div>
+          <div class="summary-item">
+            <p class="label">Type</p>
+            <p id="summary-filetype" class="mono">—</p>
+          </div>
+          <div class="summary-item">
+            <p class="label">Run Date</p>
+            <p id="summary-date" class="mono">—</p>
+          </div>
+          <div class="summary-item">
+            <p class="label">Duration</p>
+            <p id="summary-duration" class="mono">—</p>
+          </div>
+          <div class="summary-item">
+            <p class="label">Threat Risk Score</p>
+            <div id="summary-malscore" class="malscore-display">—</div>
+          </div>
+          <div class="summary-item">
+            <p class="label">VirusTotal Score</p>
+            <p id="summary-virustotal" class="mono">—</p>
+          </div>
+          <div class="summary-item">
+            <p class="label">Family Type</p>
+            <p id="summary-family" class="mono">—</p>
+          </div>
+        </div>
+
+        <details class="hash-details" open>
+          <summary>Show Hashes</summary>
+          <div class="hash-grid">
+            <div class="hash-item">
+              <p class="label">MD5</p>
+              <p id="summary-md5" class="mono-hash">—</p>
+            </div>
+            <div class="hash-item">
+              <p class="label">SHA1</p>
+              <p id="summary-sha1" class="mono-hash">—</p>
+            </div>
+            <div class="hash-item">
+              <p class="label">SHA256</p>
+              <p id="summary-sha256" class="mono-hash">—</p>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div id="behavior-card" class="card hidden">
+        <h2>What It Did</h2>
+        <div id="commands-section" class="evidence-section hidden">
+          <h3>Commands Executed</h3>
+          <div id="commands-list" class="command-list"></div>
+        </div>
+        <div id="deleted-section" class="evidence-section hidden">
+          <h3>Files Deleted</h3>
+          <p id="deleted-count" class="stat-bold"></p>
+          <details class="evidence-details">
+            <summary>View deleted files</summary>
+            <div id="deleted-list" class="file-list"></div>
+          </details>
+        </div>
+        <div id="dropped-section" class="evidence-section hidden">
+          <h3>Files Created/Dropped</h3>
+          <p id="dropped-count" class="stat-bold"></p>
+          <details class="evidence-details">
+            <summary>View dropped files</summary>
+            <div id="dropped-list" class="file-list"></div>
+          </details>
+        </div>
+      </div>
+
+      <div id="signatures-card" class="card hidden">
+        <h2>Detection Signatures</h2>
+        <p class="muted small" style="margin-bottom: 1rem;">Red flags detected during analysis</p>
+        <div id="signatures-list" class="signatures-list"></div>
+      </div>
+
+      <div id="mitre-card" class="card hidden">
+        <h2>Attack Techniques (MITRE ATT&CK)</h2>
+        <p class="muted small" style="margin-bottom: 1rem;">Known attacker techniques matched</p>
+        <div id="mitre-list" class="mitre-list"></div>
+      </div>
+
+      <div id="network-card" class="card hidden">
+        <h2>Network Activity</h2>
+        <div id="network-summary" class="network-summary"></div>
+      </div>
+
+      <div id="yara-card" class="card hidden">
+        <h2>Memory Strings Detected</h2>
+        <p class="muted small" style="margin-bottom: 1rem;">Suspicious strings found in process memory</p>
+        <pre id="yara-strings" class="yara-strings"></pre>
+      </div>
+
+      <details class="json-details">
+        <summary>Show Raw JSON</summary>
+        <div class="card">
+          <pre id="raw-json" class="raw-json"></pre>
+        </div>
+      </details>
+    </div>
+
+    <div class="report-right">
+      <div id="analyze-card" class="card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 0.5rem;">
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+          <div>
+            <h3 style="margin: 0 0 0.5rem 0; color: white;">🤖 AI-Powered Analysis</h3>
+            <p style="margin: 0; opacity: 0.9; font-size: 0.95rem;">Get an instant AI breakdown of this malware report using Google Gemini</p>
+          </div>
+          <button id="analyze-btn" class="btn btn-primary" style="padding: 0.75rem 1.5rem; font-weight: 600; align-self: flex-start;">Analyze Report</button>
+        </div>
+      </div>
+      <div id="analysis-loading" class="card hidden" style="text-align: center; padding: 2rem;">
+        <div style="margin-bottom: 1.5rem;">
+          <div style="width: 100%; height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden; margin-bottom: 1rem;">
+            <div id="progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); transition: width 0.3s ease; border-radius: 4px;"></div>
+          </div>
+          <p id="progress-text" style="margin: 0.5rem 0; color: #666; font-weight: 600;">0%</p>
+        </div>
+        <p style="margin: 0; color: #999; font-size: 0.95rem;">Analyzing report with AI... This usually takes 10-15 seconds</p>
+      </div>
+      <details id="analysis-results" class="analysis-details hidden">
+        <summary>📊 AI Analysis Results</summary>
+        <div class="card">
+          <div id="analysis-content" class="analysis-content"></div>
+        </div>
+      </details>
+      <div id="analysis-error" class="card alert-error hidden" style="margin-bottom: 1.5rem;">
+        <strong>Analysis Failed</strong>
+        <p id="analysis-error-msg" class="muted small" style="margin: 0.5rem 0 0 0;"></p>
+        <button id="retry-analysis-btn" class="btn btn-secondary" style="margin-top: 1rem;">Try Again</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const taskId = {{ task_id }};
+  let reportData = null;
+
+  async function loadReport() {
+    const loadingCard = document.getElementById('loading-card');
+    const loadingMsg  = document.getElementById('loading-msg');
+    const errorCard   = document.getElementById('error-card');
+    const errorMsg    = document.getElementById('error-msg');
+    const reportContent = document.getElementById('report-content');
+
+    try {
+      loadingMsg.textContent = 'Fetching full report from CAPE…';
+      const r = await fetch(`/api/report/${taskId}`);
+
+      if (!r.ok) {
+        const txt = await r.text();
+        throw new Error(`HTTP ${r.status}: ${txt.slice(0, 200)}`);
+      }
+
+      const text = await r.text();
+      reportData = JSON.parse(text);
+
+      loadingCard.classList.add('hidden');
+      reportContent.classList.remove('hidden');
+
+      renderSummary(reportData);
+      renderScreenshots();
+      renderBehavior(reportData);
+      renderSignatures(reportData);
+      renderMitre(reportData);
+      renderNetwork(reportData);
+      renderYara(reportData);
+      renderRawJson(reportData);
+      loadCachedAnalysis();
+
+      document.getElementById('download-btn').disabled = false;
+    } catch (err) {
+      loadingCard.classList.add('hidden');
+      errorMsg.textContent = err.message;
+      errorCard.classList.remove('hidden');
+    }
+  }
+
+  function renderSummary(data) {
+    const info = data.info || {};
+    const target = data.target || {};
+    const file = target.file || {};
+    let malwareName = file.name || '—';
+    const fileName = file.name || '—';
+    const fileSize = file.size ? `${file.size} bytes` : '—';
+    const fileType = file.type || '—';
+    const runDate = info.started || '—';
+    const duration = info.duration
+      ? `${info.duration} seconds`
+      : '—';
+
+    document.getElementById('summary-malware').textContent = malwareName;
+    document.getElementById('summary-filename').textContent = fileName;
+    document.getElementById('summary-filesize').textContent = fileSize;
+    document.getElementById('summary-filetype').textContent = fileType;
+    document.getElementById('summary-date').textContent = runDate;
+    document.getElementById('summary-duration').textContent = duration;
+    const virusTotal = file.virustotal || {};
+    const vtSummary = virusTotal.summary || '—';
+    document.getElementById('summary-virustotal').textContent = vtSummary;
+    const family = virusTotal.detection || '—';
+    document.getElementById('summary-family').textContent = family;
+
+    document.getElementById('summary-md5').textContent = file.md5 || '—';
+    document.getElementById('summary-sha1').textContent = file.sha1 || '—';
+    document.getElementById('summary-sha256').textContent = file.sha256 || '—';
+
+    const malscore = data.malscore !== undefined ? data.malscore : null;
+    const malscoreElem = document.getElementById('summary-malscore');
+    if (malscore !== null) {
+      malscoreElem.textContent = malscore;
+      malscoreElem.className = 'malscore-display ';
+
+      if (malscore >= 9) {
+        malscoreElem.classList.add('severity-critical');
+      } else if (malscore >= 7) {
+        malscoreElem.classList.add('severity-high');
+      } else if (malscore >= 4) {
+        malscoreElem.classList.add('severity-medium');
+      } else {
+        malscoreElem.classList.add('severity-low');
+      }
+    } else {
+      malscoreElem.textContent = '—';
+      malscoreElem.className = 'malscore-display';
+    }
+  }
+  async function renderScreenshots() {
+    try {
+      const r = await fetch(`/api/vnc/screenshots/${taskId}`);
+      const d = await r.json();
+      const screenshots = d.screenshots || [];
+
+      if (screenshots.length === 0) return;
+
+      const container = document.getElementById('screenshots-container');
+      const card = document.getElementById('screenshots-card');
+
+      screenshots.forEach((url, idx) => {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = `Screenshot ${idx + 1}`;
+        img.className = 'screenshot-thumb';
+        img.loading = 'lazy';
+        container.appendChild(img);
+      });
+
+      card.classList.remove('hidden');
+    } catch {}
+  }
+  function renderBehavior(data) {
+    const behavior = data.behavior || {};
+    const summary = behavior.summary || {};
+    const behaviorCard = document.getElementById('behavior-card');
+
+    let hasEvidence = false;
+
+    const commands = summary.executed_commands || [];
+    if (commands.length > 0) {
+      hasEvidence = true;
+      const cmdSection = document.getElementById('commands-section');
+      const cmdList = document.getElementById('commands-list');
+      cmdList.innerHTML = '';
+
+      commands.forEach(cmd => {
+        const cmdDiv = document.createElement('div');
+        cmdDiv.className = 'command-box';
+        cmdDiv.innerHTML = `<code>${escapeHtml(cmd)}</code>`;
+        cmdList.appendChild(cmdDiv);
+      });
+
+      cmdSection.classList.remove('hidden');
+    }
+
+
+    const deletedFiles = summary.delete_files || [];
+    if (deletedFiles.length > 0) {
+      hasEvidence = true;
+      const delSection = document.getElementById('deleted-section');
+      const delCount = document.getElementById('deleted-count');
+      const delList = document.getElementById('deleted-list');
+
+      delCount.textContent = `Deleted ${deletedFiles.length} files`;
+      delList.innerHTML = '';
+
+      deletedFiles.slice(0, 50).forEach(file => {
+        const fileDiv = document.createElement('div');
+        fileDiv.className = 'file-item';
+        fileDiv.textContent = file;
+        delList.appendChild(fileDiv);
+      });
+
+      if (deletedFiles.length > 50) {
+        const moreDiv = document.createElement('div');
+        moreDiv.className = 'file-item muted small';
+        moreDiv.textContent = `… and ${deletedFiles.length - 50} more`;
+        delList.appendChild(moreDiv);
+      }
+
+      delSection.classList.remove('hidden');
+    }
+
+    const dropped = data.dropped || [];
+    if (dropped.length > 0) {
+      hasEvidence = true;
+      const dropSection = document.getElementById('dropped-section');
+      const dropCount = document.getElementById('dropped-count');
+      const dropList = document.getElementById('dropped-list');
+
+      dropCount.textContent = `Created/dropped ${dropped.length} files`;
+      dropList.innerHTML = '';
+
+      dropped.slice(0, 30).forEach(file => {
+        const fileDiv = document.createElement('div');
+        fileDiv.className = 'file-item';
+        const name = file.name || file;
+        const type = file.type ? ` (${file.type})` : '';
+        const size = file.size ? ` — ${file.size} bytes` : '';
+        fileDiv.textContent = `${name}${type}${size}`;
+        dropList.appendChild(fileDiv);
+      });
+
+      if (dropped.length > 30) {
+        const moreDiv = document.createElement('div');
+        moreDiv.className = 'file-item muted small';
+        moreDiv.textContent = `… and ${dropped.length - 30} more`;
+        dropList.appendChild(moreDiv);
+      }
+
+      dropSection.classList.remove('hidden');
+    }
+
+    if (hasEvidence) {
+      behaviorCard.classList.remove('hidden');
+    }
+  }
+
+  function renderSignatures(data) {
+    const signatures = data.signatures || [];
+    if (signatures.length === 0) return;
+
+    const sigCard = document.getElementById('signatures-card');
+    const sigList = document.getElementById('signatures-list');
+    sigList.innerHTML = '';
+
+    signatures.forEach(sig => {
+      const sigDiv = document.createElement('div');
+      sigDiv.className = `signature-item severity-${getSeverityClass(sig.severity)}`;
+
+      const description = sig.description || sig.name || 'Unknown signature';
+      const severity = sig.severity || 1;
+      const confidence = sig.confidence || 0;
+
+      sigDiv.innerHTML = `
+        <div class="sig-header">
+          <div class="sig-description">${escapeHtml(description)}</div>
+          <div class="sig-badges">
+            <span class="severity-badge severity-${getSeverityClass(severity)}">Severity: ${severity}</span>
+            <span class="confidence-badge">${confidence}%</span>
+          </div>
+        </div>
+      `;
+
+      sigList.appendChild(sigDiv);
+    });
+
+    sigCard.classList.remove('hidden');
+  }
+
+  function getSeverityClass(severity) {
+    if (severity >= 3) return 'critical';
+    if (severity >= 2) return 'high';
+    return 'medium';
+  }
+
+  function renderMitre(data) {
+    const ttps = data.ttps || [];
+    if (ttps.length === 0) return;
+
+    const mitreCard = document.getElementById('mitre-card');
+    const mitreList = document.getElementById('mitre-list');
+    mitreList.innerHTML = '';
+
+    ttps.forEach(ttp => {
+      const mitreDiv = document.createElement('div');
+      mitreDiv.className = 'mitre-item';
+
+      const ttpIds = ttp.ttps || [];
+      const ttpsHtml = ttpIds.map(id =>
+        `<a href="https://attack.mitre.org/techniques/${id}/" target="_blank" class="mitre-link">${id}</a>`
+      ).join(' • ');
+
+      mitreDiv.innerHTML = `
+        <div class="mitre-title">${escapeHtml(ttp.signature || 'Technique')}</div>
+        <div class="mitre-codes">${ttpsHtml || 'No TTP IDs'}</div>
+      `;
+
+      mitreList.appendChild(mitreDiv);
+    });
+
+    mitreCard.classList.remove('hidden');
+  }
+
+  function renderNetwork(data) {
+    const network = data.network || {};
+    const networkCard = document.getElementById('network-card');
+    const networkSummary = document.getElementById('network-summary');
+
+    const dns = (network.dns || []).length;
+    const hosts = (network.hosts || []).length;
+    const http = (network.http || []).length;
+    const tcp = (network.tcp || []).length;
+    const udp = (network.udp || []).length;
+
+    let hasCommunication = false;
+    let html = '<div class="network-grid">';
+
+    if (dns > 0) {
+      hasCommunication = true;
+      html += `<div class="network-stat"><div class="stat-label">DNS Queries</div><div class="stat-value">${dns}</div></div>`;
+    } else {
+      html += `<div class="network-stat empty"><div class="stat-label">DNS Queries</div><div class="stat-value">—</div></div>`;
+    }
+
+    if (http > 0) {
+      hasCommunication = true;
+      html += `<div class="network-stat"><div class="stat-label">HTTP Requests</div><div class="stat-value">${http}</div></div>`;
+    } else {
+      html += `<div class="network-stat empty"><div class="stat-label">HTTP Requests</div><div class="stat-value">—</div></div>`;
+    }
+
+    if (tcp > 0) {
+      hasCommunication = true;
+      html += `<div class="network-stat"><div class="stat-label">TCP Connections</div><div class="stat-value">${tcp}</div></div>`;
+    }
+
+    if (udp > 0) {
+      html += `<div class="network-stat"><div class="stat-label">UDP Packets</div><div class="stat-value">${udp}</div></div>`;
+    }
+
+    html += '</div>';
+
+    if (!hasCommunication) {
+      html += '<p class="muted" style="margin-top: 1rem;">This malware did not communicate with external networks. It appears to be self-contained.</p>';
+    }
+
+    networkSummary.innerHTML = html;
+    networkCard.classList.remove('hidden');
+  }
+
+  function renderYara(data) {
+    const signatures = data.signatures || [];
+    const yaraCard = document.getElementById('yara-card');
+    const yaraStrings = document.getElementById('yara-strings');
+
+    const yaraSigs = signatures.filter(s => s.name && s.name.includes('yara'));
+
+    let strings = [];
+    yaraSigs.forEach(sig => {
+      if (sig.data && Array.isArray(sig.data)) {
+        sig.data.forEach(item => {
+          if (item.Hit) {
+            strings.push(item.Hit);
+          }
+        });
+      }
+    });
+
+    if (strings.length === 0) return;
+
+    yaraStrings.textContent = strings.join('\n');
+    yaraCard.classList.remove('hidden');
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  
+  function renderRawJson(data) {
+    document.getElementById('raw-json').textContent = JSON.stringify(data, null, 2);
+  }
+
+  function downloadJson() {
+    if (!reportData) return;
+    const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `cape_report_task${taskId}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  let analysisInProgress = false;
+
+  async function loadCachedAnalysis() {
+    try {
+      const response = await fetch(`/api/analyze-report/${taskId}`, {
+        method: 'GET',
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.analysis && data.cached) {
+          const contentDiv = document.getElementById('analysis-content');
+          const resultsDiv = document.getElementById('analysis-results');
+          const analyzeCard = document.getElementById('analyze-card');
+
+          contentDiv.textContent = data.analysis;
+          resultsDiv.classList.remove('hidden');
+          analyzeCard.classList.add('hidden');  
+        }
+      }
+    } catch (err) {
+      
+    }
+  }
+
+  function simulateProgressBar() {
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+    let progress = 0;
+    const targetDuration = 15000; // 15 seconds
+    const startTime = Date.now();
+
+    const updateProgress = () => {
+      const elapsed = Date.now() - startTime;
+  
+      progress = Math.min(100, (elapsed / targetDuration) * 100);
+      progressBar.style.width = progress + '%';
+      progressText.textContent = Math.round(progress) + '%';
+
+      if (progress < 100) {
+        requestAnimationFrame(updateProgress);
+      }
+    };
+
+    updateProgress();
+  }
+
+  async function analyzeReport() {
+    if (analysisInProgress) return;
+    analysisInProgress = true;
+
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const loadingDiv = document.getElementById('analysis-loading');
+    const resultsDiv = document.getElementById('analysis-results');
+    const errorDiv = document.getElementById('analysis-error');
+    const contentDiv = document.getElementById('analysis-content');
+
+    
+    resultsDiv.classList.add('hidden');
+    errorDiv.classList.add('hidden');
+
+    loadingDiv.classList.remove('hidden');
+    analyzeBtn.disabled = true;
+    analyzeBtn.textContent = 'Analyzing...';
+    simulateProgressBar();
+
+    try {
+      const response = await fetch(`/api/analyze-report/${taskId}`, {
+        method: 'POST',
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to analyze report');
+      }
+
+      loadingDiv.classList.add('hidden');
+      contentDiv.textContent = data.analysis;
+      resultsDiv.classList.remove('hidden');
+      document.getElementById('analyze-card').classList.add('hidden');  // Hide analyze button after analysis
+
+    } catch (error) {
+      loadingDiv.classList.add('hidden');
+      document.getElementById('analysis-error-msg').textContent = error.message;
+      errorDiv.classList.remove('hidden');
+
+    } finally {
+      analyzeBtn.disabled = false;
+      analyzeBtn.textContent = 'Analyze Report';
+      analysisInProgress = false;
+    }
+  }
+
+  document.getElementById('analyze-btn').addEventListener('click', analyzeReport);
+  document.getElementById('retry-analysis-btn').addEventListener('click', analyzeReport);
+
+  loadReport();
+</script>
+{% endblock %}

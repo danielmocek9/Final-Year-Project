@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Task #{{ task_id }} — CAPE Sandbox{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Task <span class="mono">#{{ task_id }}</span></h1>
+  <p class="muted">Analysis in progress — status updates every 5 seconds.</p>
+</div>
+
+<div class="card">
+  <div class="status-row">
+    <div>
+      <p class="label">Status</p>
+      <p id="task-status" class="status-text">loading…</p>
+    </div>
+    <div>
+      <p class="label">Machine</p>
+      <p id="task-machine" class="mono">—</p>
+    </div>
+    <div>
+      <p class="label">Started</p>
+      <p id="task-started">—</p>
+    </div>
+    <div>
+      <p class="label">Completed</p>
+      <p id="task-completed">—</p>
+    </div>
+  </div>
+  <div id="report-link-row" class="hidden" style="margin-top:1rem;">
+    <a id="report-link" href="/report/{{ task_id }}" class="btn btn-primary">View Report →</a>
+  </div>
+</div>
+
+<div class="card" id="stats-card" style="display:none;">
+  <h2>System Resources</h2>
+  <div class="status-row">
+    <div>
+      <p class="label">CPU Usage</p>
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div style="flex: 1; height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden;">
+          <div id="cpu-bar" style="width: 0%; height: 100%; background: #667eea; transition: width 0.3s ease;"></div>
+        </div>
+        <p id="cpu-value" class="mono" style="min-width: 50px;">—</p>
+      </div>
+    </div>
+    <div>
+      <p class="label">RAM Usage</p>
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div style="flex: 1; height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden;">
+          <div id="ram-bar" style="width: 0%; height: 100%; background: #764ba2; transition: width 0.3s ease;"></div>
+        </div>
+        <p id="ram-value" class="mono" style="min-width: 50px;">—</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header-row">
+    <div>
+      <h2>Live VM View</h2>
+      <p class="muted small">Read-only mirror of the Windows 10 sandbox desktop.</p>
+    </div>
+    <div class="vnc-controls">
+      <span id="vnc-badge" class="badge badge-checking">connecting…</span>
+    </div>
+  </div>
+
+  <div id="vnc-frame-wrap" class="vnc-frame-wrap">
+
+    <div class="vnc-block-overlay"></div>
+
+    <div id="vnc-connecting" class="vnc-connecting-msg">
+      <div class="spinner"></div>
+      <p>Waiting for VM desktop…</p>
+      <p class="muted small">The stream will appear once the sandbox finishes booting.</p>
+    </div>
+
+    <iframe
+      id="vnc-iframe"
+      src="about:blank"
+      class="vnc-iframe"
+      sandbox="allow-scripts allow-same-origin"
+    ></iframe>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const taskId = {{ task_id }};
+  let pollTimer  = null;
+  let retryTimer = null;
+
+  const STATUS_LABELS = {
+    pending:   { text: 'Pending',   cls: 'status-pending' },
+    running:   { text: 'Running',   cls: 'status-running' },
+    completed: { text: 'Completed', cls: 'status-ok'      },
+    reported:  { text: 'Reported',  cls: 'status-ok'      },
+    failed:    { text: 'Failed',    cls: 'status-error'   },
+  };
+
+  async function pollTask() {
+    try {
+      const r    = await fetch(`/api/task/${taskId}`);
+      const data = await r.json();
+      const task = data.data || data;
+
+      const status = (task.status || 'unknown').toLowerCase();
+      const meta   = STATUS_LABELS[status] || { text: status, cls: 'status-pending' };
+
+      const el = document.getElementById('task-status');
+      el.textContent = meta.text;
+      el.className   = 'status-text ' + meta.cls;
+
+      document.getElementById('task-machine').textContent   = task.machine  || '—';
+      document.getElementById('task-started').textContent   = task.started   ? new Date(task.started   * 1000).toLocaleString() : '—';
+      document.getElementById('task-completed').textContent = task.completed ? new Date(task.completed * 1000).toLocaleString() : '—';
+
+      if (status === 'reported' || status === 'completed') {
+        document.getElementById('report-link-row').classList.remove('hidden');
+        clearInterval(pollTimer);
+        clearInterval(statsTimer);
+      } else if (status === 'running' || status === 'processing') {
+        document.getElementById('stats-card').style.display = 'block';
+      }
+    } catch {
+      document.getElementById('task-status').textContent = 'Poll error';
+    }
+  }
+
+  let statsTimer = null;
+
+  async function pollStats() {
+    try {
+      const r = await fetch(`/api/task/${taskId}/stats`);
+      const stats = await r.json();
+
+      if (stats.cpu !== null && stats.cpu !== undefined) {
+        const cpuPercent = Math.min(100, Math.max(0, parseFloat(stats.cpu) || 0));
+        document.getElementById('cpu-bar').style.width = cpuPercent + '%';
+        document.getElementById('cpu-value').textContent = cpuPercent.toFixed(1) + '%';
+      } else {
+        document.getElementById('cpu-value').textContent = '—';
+      }
+
+      if (stats.ram !== null && stats.ram !== undefined) {
+        const ramPercent = Math.min(100, Math.max(0, parseFloat(stats.ram) || 0));
+        document.getElementById('ram-bar').style.width = ramPercent + '%';
+        document.getElementById('ram-value').textContent = ramPercent.toFixed(1) + '%';
+      } else {
+        document.getElementById('ram-value').textContent = '—';
+      }
+    } catch {
+      document.getElementById('cpu-value').textContent = '—';
+      document.getElementById('ram-value').textContent = '—';
+    }
+  }
+
+  pollTask();
+  pollTimer = setInterval(pollTask, 5000);
+  statsTimer = setInterval(pollStats, 1000);
+
+  const VNC_URL = 'http://localhost:6080/vnc_lite.html'
+                + '?host=localhost&port=6080&autoconnect=true'
+                + '&view_only=true&resize=scale';
+
+  function setVncBadge(state) {
+    const badge = document.getElementById('vnc-badge');
+    const states = {
+      waiting:   { text: 'waiting for VM…', cls: 'badge-checking' },
+      streaming: { text: 'live',            cls: 'badge-ok'       },
+      error:     { text: 'unavailable',     cls: 'badge-error'    },
+    };
+    const s = states[state] || states.waiting;
+    badge.textContent = s.text;
+    badge.className   = 'badge ' + s.cls;
+  }
+
+  let probeTimer = null;
+
+  async function initVnc() {
+    try {
+      await fetch('/api/vnc/start', { method: 'POST' });
+    } catch { /* ignore — we'll keep probing regardless */ }
+    probeVnc();
+  }
+
+  async function probeVnc() {
+    try {
+      const r = await fetch('/api/vnc/probe');
+      const d = await r.json();
+      if (d.ready) {
+        loadIframe();
+        return;
+      }
+    } catch { /* network error — keep retrying */ }
+    probeTimer = setTimeout(probeVnc, 3000);
+  }
+
+  function loadIframe() {
+    const iframe = document.getElementById('vnc-iframe');
+    iframe.src = VNC_URL;
+    iframe.addEventListener('load', () => {
+      setTimeout(() => {
+        document.getElementById('vnc-connecting').style.display = 'none';
+        setVncBadge('streaming');
+      }, 2000);
+    }, { once: true });
+  }
+
+  initVnc();
+</script>
+{% endblock %}

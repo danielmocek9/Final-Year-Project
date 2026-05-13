@@ -1,0 +1,48 @@
+### Malware Analysis Summary: Destructive "Wiper" Software
+
+**Overview**
+This file is a highly malicious piece of software designed to destroy a computer's operating system. Unlike typical ransomware, which locks your files for money, this is a **"Wiper"**—its primary goal is to delete critical system files to make the computer completely unbootable and unusable.
+
+---
+
+### 🚩 Danger Score: 9/10 (Critical)
+This is extremely dangerous. If run on a real machine, it would likely crash the computer and prevent it from starting up again, leading to total data loss and the need for a full Windows reinstallation.
+
+---
+
+### 🔍 Detailed Findings
+
+**What the malware does:**
+*   **System Destruction:** The malware attempts to delete the `C:\Windows\System32` folder. This folder contains the "brain" of the Windows operating system. Deleting it is essentially "digital suicide" for the computer.
+*   **Credential Theft:** It attempted to access the SAM (Security Account Manager) file, which is where Windows stores encrypted user passwords.
+*   **Mass Deletion:** The report shows it systematically searching through folders and deleting various system files and images.
+
+**Persistence Mechanisms (How it stays on the PC):**
+*   **None detected.** This malware is a "hit-and-run" attack. It doesn't try to hide or stay on the computer for a long time because its goal is to destroy the system as quickly as possible.
+
+**Evasion Techniques (How it tries to hide):**
+*   **Digital Disguise (Packing):** The malware used a tool called "UPX" to compress and hide its actual code, making it harder for basic antivirus software to scan.
+*   **Geofencing:** It checked the computer's language and region settings (specifically looking for UK English). This is often done so the malware won't run in certain countries to avoid detection by specific security firms.
+*   **Anti-Analysis:** It used a technique (`SetUnhandledExceptionFilter`) to detect if a security researcher was watching it in a "debugger" tool.
+
+**Network Activity:**
+*   **None.** This specific sample did not communicate with the internet. It focused entirely on destroying the local machine.
+
+**Key Registry Changes:**
+*   The malware primarily **read** the registry rather than changing it. It checked the system's language and looked at how the Command Prompt was configured before launching its destructive commands.
+
+**Did it evade the sandbox?**
+*   **No.** While it tried to use evasion techniques (geofencing and anti-debugging), the sandbox was able to see through these tricks and record the malware attempting to delete the system files.
+
+---
+
+### Summary Table for Quick Reference
+
+| Feature | Status | Detail |
+| :--- | :--- | :--- |
+| **Primary Goal** | 🧨 Destructive | Attempts to wipe the Windows System32 folder |
+| **Danger Level** | 🔴 Critical | 9/10 |
+| **Persistence** | ❌ None | Designed for immediate destruction |
+| **Evasion** | ✅ Yes | Used packing, region checks, and anti-debug tools |
+| **Network** | ❌ None | No external communication detected |
+| **Outcome** | 🛡️ Caught | Sandbox successfully captured the behavior |

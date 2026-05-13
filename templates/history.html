@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Analysis History — CAPE Sandbox{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Analysis History</h1>
+  <p class="muted">All samples analyzed through this app.</p>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <p class="stat-label">Total Analyzed</p>
+    <p id="stat-total" class="stat-value">—</p>
+  </div>
+  <div class="stat-card">
+    <p class="stat-label">Completed</p>
+    <p id="stat-completed" class="stat-value">—</p>
+  </div>
+  <div class="stat-card">
+    <p class="stat-label">Failed</p>
+    <p id="stat-failed" class="stat-value">—</p>
+  </div>
+  <div class="stat-card">
+    <p class="stat-label">Success Rate</p>
+    <p id="stat-rate" class="stat-value">—</p>
+  </div>
+</div>
+
+<div id="loading-card" class="card center-content">
+  <div class="spinner"></div>
+  <p class="muted" style="margin-top:1rem;">Loading history…</p>
+</div>
+
+<div id="error-card" class="card alert-error hidden">
+  <strong>Failed to load history</strong>
+  <p id="error-msg" class="muted small"></p>
+</div>
+
+<div id="history-content" class="hidden">
+  <div class="card">
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>Filename</th>
+          <th>Status</th>
+          <th>Date Submitted</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="history-tbody">
+      </tbody>
+    </table>
+  </div>
+
+  <div id="empty-state" class="card center-content hidden">
+    <p class="muted">No analyses yet.</p>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadHistory() {
+    const loadingCard = document.getElementById('loading-card');
+    const errorCard = document.getElementById('error-card');
+    const errorMsg = document.getElementById('error-msg');
+    const historyContent = document.getElementById('history-content');
+    const emptyState = document.getElementById('empty-state');
+    const tbody = document.getElementById('history-tbody');
+
+    try {
+      const r = await fetch('/api/history');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+
+      const data = await r.json();
+      const { history, stats } = data;
+
+  
+      document.getElementById('stat-total').textContent = stats.total;
+      document.getElementById('stat-completed').textContent = stats.completed;
+      document.getElementById('stat-failed').textContent = stats.failed;
+      document.getElementById('stat-rate').textContent = stats.success_rate.toFixed(0) + '%';
+
+      loadingCard.classList.add('hidden');
+
+      if (history.length === 0) {
+        historyContent.classList.remove('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      history.forEach(task => {
+        const row = document.createElement('tr');
+        row.classList.add(`status-${task.status}`);
+
+        const submittedDate = task.submitted_at
+          ? new Date(task.submitted_at * 1000).toLocaleString()
+          : '—';
+
+        row.innerHTML = `
+
+          <td class="filename-cell"><span class="mono small">${escapeHtml(task.filename)}</span></td>
+          <td><span class="badge badge-${getBadgeClass(task.status)}">${task.status}</span></td>
+          <td class="muted small">${submittedDate}</td>
+          <td>
+            <a href="/report/${task.task_id}" class="btn btn-small btn-secondary">View</a>
+          </td>
+        `;
+
+        tbody.appendChild(row);
+      });
+
+      historyContent.classList.remove('hidden');
+    } catch (err) {
+      loadingCard.classList.add('hidden');
+      errorMsg.textContent = err.message;
+      errorCard.classList.remove('hidden');
+    }
+  }
+
+  function getBadgeClass(status) {
+    if (status === 'reported' || status === 'completed') return 'ok';
+    if (status === 'failed') return 'error';
+    if (status === 'running') return 'checking';
+    return 'checking';
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  loadHistory();
+</script>
+{% endblock %}

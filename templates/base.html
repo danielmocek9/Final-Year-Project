@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}CAPE Sandbox{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">
+      <span class="nav-icon"></span> Malware Sandbox
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Submit</a>
+      <a href="/history" class="nav-link">History</a>
+      <span id="cape-status-badge" class="badge badge-checking">checking...</span>
+    </div>
+  </nav>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    // Poll CAPE status and update the navbar badge
+    async function checkCapeStatus() {
+      const badge = document.getElementById('cape-status-badge');
+      try {
+        const r = await fetch('/api/status');
+        if (r.ok) {
+          badge.textContent = 'CAPE online';
+          badge.className = 'badge badge-ok';
+        } else {
+          badge.textContent = 'CAPE error';
+          badge.className = 'badge badge-error';
+        }
+      } catch {
+        badge.textContent = 'CAPE offline';
+        badge.className = 'badge badge-error';
+      }
+    }
+    checkCapeStatus();
+    setInterval(checkCapeStatus, 15000);
+  </script>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

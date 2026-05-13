@@ -1,0 +1,21 @@
+This report details a malicious file, **Trojan.exe.bin**, which is highly dangerous. It exhibits behaviors typical of sophisticated malware designed to steal data, maintain long-term access to your computer, and hide its activities from security software.
+
+### **Executive Summary**
+
+*   **What it does:** This malware performs "system discovery," which means it probes your computer to find out who you are, what language you use, and what security software might be running. It then establishes a connection to external servers (likely to send your information or receive further malicious commands). It uses advanced techniques to "unhook" or disable security monitoring tools, making it harder for antivirus software to track its actions.
+*   **How dangerous is it?** **9/10.** It is highly malicious. It demonstrates persistence (it stays on your system after a reboot), evasion (it hides from security tools), and clear intent to communicate with unknown external servers.
+*   **Persistence mechanisms:** The malware modifies your Windows Registry. Specifically, it added itself to the `RunOnce` key (`HKEY_CURRENT_USER\...\RunOnce\userini`). This ensures that the malware automatically restarts every time you log into your computer.
+*   **Evasion techniques:**
+    *   **Anti-Sandbox/Anti-Analysis:** It checks for "mouse movement" to see if a human is actually using the computer. If the malware detects it is in an automated testing environment (like a sandbox), it might remain dormant to avoid detection.
+    *   **EDR Unhooking:** It specifically attempts to disable security monitoring (ntdll memory unhooking), a technique used by modern malware to blind Endpoint Detection and Response (EDR) software.
+    *   **Packing:** The code is "packed" (obfuscated), which is a method to hide the true appearance of the file from scanners.
+*   **Network Activity:** The malware successfully connected to several external IP addresses (e.g., `150.171.28.10`, `20.190.177.82`). Because it uses encrypted channels (HTTPS/Port 443), the exact content of what it is sending or receiving is hidden, but the high volume of connections is a major red flag for data exfiltration or command-and-control communication.
+*   **Key Registry Changes:** It modified several critical system areas, most notably `Winlogon` and `SafeBoot` settings. These changes are intended to help the malware maintain control over your system, even if you try to boot into "Safe Mode" to remove it.
+*   **Did it evade the sandbox?** **No.** While the malware *tried* to evade detection using various tricks (checking for mouse movement, searching for sandbox-specific processes, and unhooking security monitoring), the CAPE sandbox was successful in catching it, analyzing its behavior, and identifying its malicious intent.
+
+### **Analyst’s Recommendation**
+**This file is a severe threat.** If this was found on a machine:
+1.  **Disconnect the machine from the network immediately.**
+2.  Do not attempt to "clean" the file while the operating system is running.
+3.  The safest course of action is to perform a full wipe and reinstallation of the operating system from a trusted source.
+4.  Change all credentials (passwords, banking details, etc.) that were saved on this computer, as they should be considered compromised.

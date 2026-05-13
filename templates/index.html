@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Submit Sample — CAPE Sandbox{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Submit Malware Sample</h1>
+  <p class="muted">Upload a PE/EXE file to analyse it in the Windows 10 sandbox.</p>
+</div>
+
+<div class="card">
+  <form id="submit-form">
+
+    <div id="drop-zone" class="drop-zone">
+      <input type="file" id="file-input" accept=".exe,.dll,.bin,.zip" hidden />
+      <div id="drop-content">
+        <div class="drop-icon">⬆</div>
+        <p>Drag &amp; drop a PE file here, or <button type="button" class="link-btn" onclick="document.getElementById('file-input').click()">browse</button></p>
+        <p class="muted small">Accepted: .exe .bin & .zip</p>
+      </div>
+      <div id="file-chosen" class="file-chosen hidden">
+        <span class="file-icon">📄</span>
+        <span id="chosen-name"></span>
+        <button type="button" class="link-btn danger" id="clear-file">✕ remove</button>
+      </div>
+    </div>
+
+    <div class="options-grid">
+      <div class="field">
+        <label for="timeout">Timeout (seconds)</label>
+        <input type="number" id="timeout" name="timeout" value="120" min="10" max="600" />
+      </div>
+      <div class="field">
+        <label for="machine">Machine <span class="muted">(optional)</span></label>
+        <input type="text" id="machine" name="machine" placeholder="e.g. cuckoo1" />
+      </div>
+      <div class="field field-checkbox">
+        <label class="checkbox-label">
+          <input type="checkbox" id="enforce-timeout" name="enforce_timeout" />
+          Enforce timeout
+        </label>
+        <p class="muted small">Force the analysis to run for the full duration.</p>
+      </div>
+    </div>
+
+    <div id="submit-error" class="alert alert-error hidden"></div>
+
+    <button type="submit" id="submit-btn" class="btn btn-primary" disabled>
+      Submit for Analysis
+    </button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const dropZone    = document.getElementById('drop-zone');
+  const fileInput   = document.getElementById('file-input');
+  const dropContent = document.getElementById('drop-content');
+  const fileChosen  = document.getElementById('file-chosen');
+  const chosenName  = document.getElementById('chosen-name');
+  const clearBtn    = document.getElementById('clear-file');
+  const submitBtn   = document.getElementById('submit-btn');
+  const errBox      = document.getElementById('submit-error');
+  const form        = document.getElementById('submit-form');
+
+  let selectedFile = null;
+
+  function setFile(file) {
+    selectedFile = file;
+    chosenName.textContent = file.name;
+    dropContent.classList.add('hidden');
+    fileChosen.classList.remove('hidden');
+    submitBtn.disabled = false;
+  }
+
+  function clearFile() {
+    selectedFile = null;
+    fileInput.value = '';
+    dropContent.classList.remove('hidden');
+    fileChosen.classList.add('hidden');
+    submitBtn.disabled = true;
+  }
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  clearBtn.addEventListener('click', clearFile);
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) setFile(file);
+  });
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!selectedFile) return;
+
+    errBox.classList.add('hidden');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Submitting…';
+
+    const fd = new FormData();
+    fd.append('file', selectedFile, selectedFile.name);
+    fd.append('timeout', document.getElementById('timeout').value);
+    fd.append('machine', document.getElementById('machine').value);
+    if (document.getElementById('enforce-timeout').checked) {
+      fd.append('enforce_timeout', '1');
+    }
+
+    try {
+      const r = await fetch('/api/submit', { method: 'POST', body: fd });
+      const data = await r.json();
+
+      if (!r.ok || data.error) {
+        throw new Error(data.error || `HTTP ${r.status}`);
+      }
+
+      const taskId = data.data?.task_ids?.[0] ?? data.task_id ?? data.data?.task_id;
+      if (!taskId) throw new Error('No task ID in response: ' + JSON.stringify(data));
+
+      window.location.href = `/task/${taskId}`;
+    } catch (err) {
+      errBox.textContent = 'Submission failed: ' + err.message;
+      errBox.classList.remove('hidden');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit for Analysis';
+    }
+  });
+</script>
+{% endblock %}
